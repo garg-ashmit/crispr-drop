@@ -1,0 +1,159 @@
+# The tests need real services (Postgres, Garage, ClamAV, RabbitMQ, PairDrop),
+# which scripts/test-env.sh starts with podman, exactly as on the laptop.
+# Only pull_request, never pull_request_target: a stranger's code runs here without any secret. All actions are fixed by commit.
+# A push runs the short checks only. The long tests (old-processor, from-nothing) are started by hand: Actions, ci, Run workflow. Needed before a release.
+name: ci
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: .github/check-public.sh
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: scripts/test-env.sh run
+
+  secrets:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read } # the scan asks GitHub for the commits of the pull request
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high
+      - run: node pairdrop/apply.mjs pairdrop/build && cd pairdrop/build && npm ci --omit=dev --ignore-scripts && npm audit --omit=dev --audit-level=high
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { scan-type: fs, scanners: "vuln,secret,misconfig", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1", skip-dirs: "pairdrop/upstream" }
+
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { context: [".", "pairdrop"] }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with: { context: "${{ matrix.context }}", load: true, push: false, tags: "app:ci" }
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: "app:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+
+  # Older servers have processors without AVX2
+  old-processor:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -q -t app:ci . && docker build -q -t live:ci pairdrop
+      - run: sudo apt-get update -qq && (sudo apt-get install -y -qq qemu-user-static || sudo apt-get install -y -qq qemu-user) >/dev/null && deploy/test/ivybridge.sh app:ci live:ci
+
+  # An empty machine, following RUNBOOK.txt word for word; then real sign-ins, two copies, 1 GB between two browsers, load, backup, total loss, restore, new secrets, crashes, releases.
+  from-nothing:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts # only for the test people
+      - name: The code as it is sent to the server, on a new machine with a message broker
+        run: |
+          mkdir -p ~/app && git archive HEAD | tar -x -C ~/app
+          docker network create --subnet 10.90.2.0/24 crisper-shared; echo '127.0.0.1 oidc.localhost' | sudo tee -a /etc/hosts
+          docker compose -f deploy/test/stand-ins.yml up -d --wait
+          (umask 077; deploy/test/broker-user.sh > ~/amqp)
+      - name: START FROM NOTHING, the lines of RUNBOOK.txt, with the settings of a real server
+        run: |
+          sed -n '/^START FROM NOTHING ON A SERVER/,/^EVERY DAY/s/^     \$ //p' RUNBOOK.txt > ~/steps.sh; test "$(wc -l < ~/steps.sh)" -ge 9
+          export BASE_URL=https://drop.example ISSUER=https://one.example ISSUER_INSIDE=http://identity.example:8181 ADDRESS=10.90.2.1 AMQP_URL="$(cat ~/amqp)"
+          sed -i 's/^\.\/check\.sh --wait.*/.\/check.sh --wait || true/' ~/steps.sh
+          cd ~/app && bash -euo pipefail ~/steps.sh 2>&1 | tee ~/steps.log
+          # everything is good except the login server, which does not exist here
+          test "$(grep '^FAIL' ~/steps.log)" = "FAIL  the login server answers"
+          test "$(docker compose -p campus-drop ps --services | sort | xargs)" = "app db pairdrop"      # no storage, no scanner
+      - name: Stand-ins are refused at a real address
+        run: |
+          cd ~/app/deploy
+          printf http://oidc.localhost:8181/crisper | ./set-env.sh OIDC_ISSUER
+          if ./up.sh > ~/refused 2>&1; then exit 1; fi; grep 'OIDC_ISSUER must' ~/refused
+          printf 0.0.0.0 | ./set-env.sh BIND_ADDR; if ./up.sh; then exit 1; fi
+      - name: Two people sign in and pair, with the stand-in login
+        run: |
+          cd ~/app/deploy
+          printf dev | ./set-env.sh ENV_NAME; printf http://localhost:18600 | ./set-env.sh PUBLIC_URL; ./set-env.sh --clear IDENTITY_URL; ./set-env.sh --clear BIND_ADDR
+          ./up.sh; ./check.sh --wait; cd "$GITHUB_WORKSPACE"; node scripts/two-person-smoke.mjs
+      - name: 1 GB between two real browsers; nothing of it stays on the server
+        run: |
+          size() { docker run --rm -v campus-drop_pgdata:/d:ro alpine:3.22 du -sm /d | cut -f1; docker ps -q --filter label=com.docker.compose.project=campus-drop | xargs docker inspect -s -f '{{.SizeRw}}' | awk '{s+=$1} END {print int(s/1e6)}'; }
+          size > ~/size1; LIVE_MB=1000 node scripts/browser-check.mjs http://localhost:18600 /tmp/shots; size > ~/size2; paste ~/size1 ~/size2
+          paste ~/size1 ~/size2 | awk '$2 - $1 > 60 { print "the server grew by " $2 - $1 " MB"; exit 1 }'
+      - name: Two copies behind a gate; one of them goes away
+        run: |
+          cd ~/app/deploy; docker compose -p campus-drop run -d --no-deps --name cd-second app >/dev/null
+          docker compose -f test/stand-ins.yml --profile gate up -d gate; sleep 5; cd "$GITHUB_WORKSPACE"
+          for i in 1 2 3; do GATE=http://localhost:18599 node scripts/two-person-smoke.mjs; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:18599/metrics)" = 404
+          for c in campus-drop-app-1 cd-second; do n="$(docker logs $c 2>&1 | grep -c 'GET /report')"; echo "$c: $n requests"; test "$n" -gt 0; done
+          docker stop campus-drop-app-1 >/dev/null; for i in 1 2; do GATE=http://localhost:18599 node scripts/two-person-smoke.mjs; done
+          docker start campus-drop-app-1; docker rm -f cd-second cd-stand-ins-gate-1 >/dev/null
+      - name: 900 people at the same time
+        run: |
+          ~/app/deploy/check.sh --wait; node scripts/load.mjs sql 900 | docker compose -p campus-drop exec -T db psql -q -U postgres -d campus_drop
+          node scripts/load.mjs run 900 25 & sleep 32; docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}\t{{.PIDs}}'; wait $!
+          docker images --format '{{.Repository}} {{.Size}}' | grep -E 'campus-drop|postgres'; ~/app/deploy/check.sh --wait
+      - name: Backup, loss of everything, restore on an empty installation
+        run: |
+          cd ~/app/deploy; q() { docker compose -p campus-drop exec -T db psql -U postgres -d campus_drop "$@" </dev/null; }
+          state() { q -Atc "SELECT id, user_sub, user_name, created_at FROM drops.live_connections ORDER BY id" -c "SELECT * FROM drops.live_meetings ORDER BY id" -c "SELECT * FROM drops.reports ORDER BY id" -c "SELECT * FROM drops.audit ORDER BY id" -c "SELECT user_sub FROM drops.live_rules ORDER BY 1" -c "SELECT count(*) FROM pgmigrations"; q -Atc '\dp *.*' | grep -E '^(drops|ops|public)\|'; q -Atc '\ddp'; q -Atc "SELECT schemaname, tablename, tableowner FROM pg_tables WHERE schemaname IN ('drops','ops') ORDER BY 1, 2"; }
+          docker compose -p campus-drop stop app; ./backup.sh; state > ~/before; test "$(wc -l < ~/before)" -gt 1000; f="$(ls ../backups/*.pgdump | tail -1)"; test "$(stat -c %a "$f")" = 600
+          docker compose -p campus-drop down -v; cp .env ~/old.env; rm .env; ./up.sh || test $? = 3
+          for k in ENV_NAME PUBLIC_URL OIDC_ISSUER AMQP_URL; do sed -n "s/^$k=//p" ~/old.env | tr -d "'\n" | ./set-env.sh $k; done
+          ./up.sh; if cmp -s <(grep ^POSTGRES_PASSWORD .env) <(grep ^POSTGRES_PASSWORD ~/old.env); then exit 1; fi
+          head -c 3000 "$f" > ~/broken; if ./restore.sh ~/broken --yes; then exit 1; fi; curl -fsS localhost:18600/readyz
+          ./restore.sh "$f" --yes; state | diff ~/before - && echo "the same as before, rights included"
+          cd "$GITHUB_WORKSPACE"; node scripts/two-person-smoke.mjs
+      - name: New secrets, a crash, and a restart of the whole Docker service
+        run: |
+          cd ~/app/deploy; cp .env ~/old.env; ./rotate.sh; if grep -qFf <(grep -E 'PASSWORD|SECRET' ~/old.env) .env; then exit 1; fi; ./check.sh --wait
+          for s in app pairdrop db; do sudo kill -9 "$(docker inspect -f '{{.State.Pid}}' "campus-drop-$s-1")"; sleep 3; ./check.sh --wait; done
+          sudo systemctl restart docker; sleep 5; ./check.sh --wait; cd "$GITHUB_WORKSPACE"; node scripts/two-person-smoke.mjs
+      - name: release.sh to another version and back to this one
+        run: |
+          # There is no older version that can run on the server (the prototype needed storage and a scanner), so "before" is this code under another name.
+          docker run -d -p 127.0.0.1:5000:5000 --name registry docker.io/library/registry:2 >/dev/null; sleep 2
+          for t in before "$COMMIT"; do for i in campus-drop campus-drop-live; do docker tag "localhost/$i:local" "localhost:5000/$i:$t"; docker push -q "localhost:5000/$i:$t"; docker rmi "localhost:5000/$i:$t" >/dev/null; done; done
+          cd ~/app/deploy; printf localhost:5000/campus-drop | ./set-env.sh IMAGE_REPO
+          pair() { (cd "$GITHUB_WORKSPACE"; node scripts/two-person-smoke.mjs); }
+          ./release.sh before "$COMMIT"; pair; ./release.sh "$COMMIT" before; ./release.sh "$COMMIT" before | grep 'already live'; ./check.sh --wait; pair; test "$(cat ../DEPLOYED)" = "$COMMIT"
+          if ./release.sh does-not-exist "$COMMIT"; then exit 1; fi; ./check.sh --wait
+      - if: failure()
+        run: docker ps -a; df -h / | tail -1; free -m; for c in $(docker ps -aq); do docker inspect -f '== {{.Name}}' $c; docker logs --tail 25 $c 2>&1 | cut -c1-400; done

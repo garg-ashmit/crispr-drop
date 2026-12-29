@@ -1,0 +1,20 @@
+Campus Drop
+Copyright (c) 2026 Ashmit Garg and contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of version 3 of the GNU General Public License
+as published by the Free Software Foundation (file LICENSE). It comes WITHOUT ANY WARRANTY.
+
+BUILT ON PAIRDROP
+  "Live Drop", the part that sends the files, is PairDrop v1.11.5 by schlagmichdoch and contributors (https://github.com/schlagmichdoch/PairDrop),
+  GNU General Public License 3.0, changed by us in December 2026. The unchanged original is in pairdrop/upstream/, every change in pairdrop/apply.mjs
+  and pairdrop/overlay/. The list of changes and of the parts by others inside PairDrop: pairdrop/NOTICE.txt.
+
+NOT under the GPL
+  public/assets/logo-on-dark.png, public/assets/logo-on-light.png
+      the logo of the student club CRISPR; it belongs to the club, all rights reserved. It is also visible in docs/live-drop.png.
+      It is a picture, not a part of the program. If you use this code, put your own logo there under the same names.
+  public/assets/montserrat.woff2, pairdrop/overlay/montserrat.woff2
+      the font Montserrat, Copyright 2024 The Montserrat.Git Project Authors, SIL Open Font License 1.1 (montserrat-OFL.txt beside it)
+
+Programs that are downloaded when you build or start this are not part of this repository: the container images named in deploy/ and scripts/, and the npm
+packages named in the package-lock.json files.

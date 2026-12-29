@@ -1,0 +1,12 @@
+node_modules
+dist
+vendor
+.env
+deploy
+test
+scripts
+.github
+.git
+*.txt
+pairdrop/build
+pairdrop

@@ -1,0 +1,28 @@
+/* CRISPR look for PairDrop. GPL-3.0 like the rest of this page. */
+@font-face{font-family:'Montserrat';src:url(montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
+body{
+  --primary-color:#137A69;--paired-device-color:#2B6E9E;--public-room-color:#A35A00;
+  --lt-text-color:43,43,43;--lt-bg-color:246,248,248;--lt-bg-color-secondary:#ECF2F1;--lt-border-color:#5B6363;--lt-badge-color:#5B6363;
+  --dt-text-color:236,242,241;--dt-bg-color:13,27,29;--dt-dialog-bg-color:#12262A;--dt-bg-color-secondary:#1A3337;
+}
+body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica,Arial,sans-serif!important}
+.crispr-bar{position:relative;z-index:5;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:0 20px;background:#0D1B1D;color:#ECF2F1;font-size:14px;font-weight:600}
+.crispr-bar a{color:inherit;text-decoration:none}
+.crispr-brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.crispr-links{display:flex;gap:18px;overflow-x:auto}
+.crispr-links a{display:flex;align-items:center;min-height:48px;color:#B7C7C5;white-space:nowrap}
+.crispr-links a:hover{color:#fff}
+#crispr-stop{position:relative;z-index:6;padding:14px 20px;background:#FBE3E0;color:#8A2318;font-weight:600;text-align:center}
+#crispr-stop[hidden]{display:none}
+#crispr-stop a{color:inherit}
+#display-name{cursor:default}
+.crispr-about{max-width:46ch;margin:12px auto;padding:0 16px;font-size:14px;line-height:1.5;text-align:center;opacity:1}
+.crispr-about a{color:inherit;text-decoration:underline}
+:focus-visible{outline:3px solid #1FAE98;outline-offset:2px}
+@media (max-width:520px){.crispr-links{gap:14px;font-size:13px}.crispr-bar{padding:0 12px}.crispr-links a[href="/rules"]{display:none}}
+#crispr-net{position:relative;z-index:6;padding:10px 20px;font-size:14px;font-weight:600;text-align:center;background:#C8EDE6;color:#0A4339}
+#crispr-net.blocked{background:#FBE3E0;color:#8A2318}
+#crispr-net[hidden],.crispr-links a[hidden]{display:none}
+.crispr-names{max-height:30vh;overflow-y:auto;margin:0;padding:0 16px;list-style:none;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.crispr-names li{padding:4px 0}
+#receive-request-dialog .file-name,#receive-request-dialog .file-other{display:none} /* all names are in the list below */

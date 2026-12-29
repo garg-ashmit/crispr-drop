@@ -1,0 +1,13 @@
+[Unit]
+Description=Campus Drop: nightly database dump
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=crispr
+WorkingDirectory=/srv/apps/campus-drop/deploy
+ExecStart=/srv/apps/campus-drop/deploy/backup.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=30min

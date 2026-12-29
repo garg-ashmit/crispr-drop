@@ -1,0 +1,88 @@
+# Only with STORED_DROPS=true. Adds the storage and the virus scanner to docker-compose.yml.
+# NOT FINISHED for a real server: the storage still runs as root with a writable file system, backup.sh does not copy the files, and this file was never tested with real Docker.
+# Memory: garage 512m, clamav 3g (signatures need about 1.3 GB).
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  app:
+    environment:
+      STORED_DROPS: "true"
+      S3_ENDPOINT: http://garage:3900
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run up.sh}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run up.sh}
+      S3_BUCKET: drops
+      CLAMAV_HOST: clamav
+      LIMIT_TOTAL_GB: ${LIMIT_TOTAL_GB:-5}
+      LIMIT_USER_GB: ${LIMIT_USER_GB:-1}
+      LIMIT_FILE_GB: ${LIMIT_FILE_GB:-1}
+      LIMIT_DAY_GB: ${LIMIT_DAY_GB:-2}
+      EMAIL_DOMAINS: ${EMAIL_DOMAINS:-}
+    depends_on:
+      garage: { condition: service_healthy }
+
+  garage:
+    <<: *hardening
+    image: docker.io/dxflrs/garage:v1.0.1
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run up.sh}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?run up.sh}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro,z
+      - garage-meta:/var/lib/garage/meta
+      # The files. On a server better a separate disk volume, so that it can never fill the disk of other programs (DATA_DIR=/srv/campus-drop in .env).
+      - ${DATA_DIR:-garage-data}:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [internal]
+
+  # Virus scanner. Downloads its signatures itself (HTTPS to database.clamav.net). The first start takes a few minutes; uploads wait for it.
+  clamav:
+    <<: *hardening
+    image: docker.io/clamav/clamav:1.4
+    restart: unless-stopped
+    entrypoint: ["/init-unprivileged"]
+    user: clamav
+    volumes:
+      - ./clamd.conf:/etc/clamav/clamd.conf:ro,z
+      - clamav-db:/var/lib/clamav
+      - clamav-tmp:/scan-tmp
+    tmpfs: [/tmp]
+    depends_on:
+      clamav-tmp-owner: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(echo PING | nc -w 5 127.0.0.1 3310)\" = PONG ]"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+    mem_limit: 3g
+    cpus: 2
+    cpu_shares: 256
+    networks: [internal, outbound]
+
+  # A new volume belongs to root; the scanner does not run as root.
+  clamav-tmp-owner:
+    image: docker.io/clamav/clamav:1.4
+    restart: "no"
+    user: root
+    entrypoint: ["sh", "-c", "chown clamav:clamav /scan-tmp && find /scan-tmp -mindepth 1 -delete"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    volumes: [clamav-tmp:/scan-tmp]
+    mem_limit: 64m
+    network_mode: none
+
+volumes:
+  garage-meta:
+  garage-data:
+  clamav-db:
+  clamav-tmp:

@@ -1,0 +1,135 @@
+CAMPUS-DROP RUNBOOK
+=====================================================================================================================================
+WHAT IT IS
+  LIVE DROP      two people open the page, one shows a 6-digit code or QR code, the other enters it, and a file goes straight from browser to browser (WebRTC). Nothing is stored.
+                 = PairDrop, changed by us (pairdrop/). The app (src/) signs people in with Crispr One, asks for the rules, keeps the log, takes reports, and is the GATE in front of PairDrop.
+  STORED DROPS   upload now, download later. OFF by default: no page, no API, no storage, no scanner. See the end of this file.
+
+  browser --> app :3000 --> pairdrop :3000   introduces the two browsers (small messages only, each one checked by src/live/filter.ts). PairDrop is never reachable from outside.
+                        --> Postgres "campus_drop"
+  browser <=============> browser            the file. Encrypted, never on our server. Nobody can look into it, and we do not claim to.
+
+START FROM NOTHING ON A SERVER
+  Needs: Linux, Docker with compose, a proxy with HTTPS in front (WHAT THE GATE MUST DO), a RabbitMQ on the Docker network "crisper-shared" (EVENTS CONSUMED), and an OpenID Connect login server
+  ("Crispr One" in the texts) with the public client "campus-drop": PKCE, redirect <address>/auth/callback, sign-out <address>/, scope openid profile email roles.
+  1. The code of one commit into a folder, for example /srv/apps/campus-drop.
+  2. In that folder. CI runs the lines with "$" word for word on an empty machine (job "from-nothing"), with these values:
+       COMMIT the commit   BASE_URL https://drop.example.org   ISSUER https://one.example.org   ISSUER_INSIDE http://10.0.0.1:18080 (the login server as this machine reaches it)
+       ADDRESS 10.0.0.2 (the address of this machine that your proxy uses)   AMQP_URL amqp://campus-drop:<password>@crisper-broker:5672/
+     $ echo "$COMMIT" > DEPLOYED; cd deploy
+     $ ./up.sh || test $? = 3                                                 # makes all secrets, then names the settings it still needs
+     $ printf %s "$BASE_URL"      | ./set-env.sh PUBLIC_URL
+     $ printf %s "$ISSUER"        | ./set-env.sh OIDC_ISSUER
+     $ printf %s "$ISSUER_INSIDE" | ./set-env.sh IDENTITY_URL
+     $ printf %s "$ADDRESS"       | ./set-env.sh BIND_ADDR
+     $ printf %s "$AMQP_URL"      | ./set-env.sh AMQP_URL
+     $ ./up.sh
+     $ ./check.sh --wait
+     $ ./backup.sh
+  3. Nightly backup at 02:30:
+       sudo cp deploy/systemd/campus-drop-backup.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now campus-drop-backup.timer
+  4. During a trial:   printf %s "Trial: everything here is deleted before the real start." | ./set-env.sh NOTICE && ./up.sh      afterwards: ./set-env.sh --clear NOTICE && ./up.sh
+
+EVERY DAY   (in deploy/)
+  ./check.sh                      is everything right?            docker compose -p campus-drop logs --tail 100 app      the log
+  ./set-env.sh NAME && ./up.sh    change a setting                ./rotate.sh       new database passwords and session secret
+  A new version: step 1 again, echo <commit> > DEPLOYED, ./backup.sh, ./up.sh.     Undo: the same with the commit before.
+  With published images: the workflow "release" builds two with the same tag, <repo> and <repo>-live (PairDrop). IMAGE_REPO=ghcr.io/<owner>/<repo> in deploy/.env, then deploy/release.sh <commit> <previous>.
+  Way back: migrations only add. CI takes the last change back and applies it again.
+  Switch Live Drop off at once: tab Moderation. Everybody is disconnected within 15 seconds.
+  Remove: docker compose -p campus-drop down   (NEVER -v: that deletes the data)
+
+BACKUP AND RESTORE   (in deploy/)
+  Everything is in the database "campus_drop" (volume campus-drop_pgdata). ./backup.sh writes ../backups/campus_drop-<time>.pgdump (7 days, mode 600, without sign-in sessions).
+  ./restore.sh <dump> --yes       also on an empty machine after up.sh. A damaged dump changes nothing. The old data stays as the database campus_drop_before_restore: drop it when all is well.
+  Without a backup the app starts empty: reports, blocks and the two logs are lost, and everybody accepts the rules again. Secrets need no backup: they are made again.
+
+SECRETS   (deploy/.env, mode 600, never in git, chat or a command line)
+  POSTGRES_PASSWORD MIGRATE_PASSWORD APP_PASSWORD SESSION_SECRET     made by up.sh, changed by rotate.sh (forms already open must be loaded again)
+  AMQP_URL     the password of our user at the broker, changed there; then ./set-env.sh --broker <file with the password> && ./up.sh
+  Only with stored drops: GARAGE_RPC_SECRET GARAGE_ADMIN_TOKEN S3_ACCESS_KEY S3_SECRET_KEY.     Only with a relay: TURN_SECRET.
+
+SETTINGS   (deploy/.env through set-env.sh; the app refuses to start at a real address with anything meant for a laptop and names all problems at once)
+  needed      PUBLIC_URL https://drop.example (exactly the address in the browser: the live socket checks it)     OIDC_ISSUER https://one.example (browsers and tokens)
+              IDENTITY_URL http://10.0.0.1:18080 (this server to Crispr One)     BIND_ADDR 10.0.0.2 (one address, port 18600)
+              AMQP_URL* amqp://campus-drop:<password>@crisper-broker:5672/     ENV_NAME prod (up.sh writes it; dev only on a laptop)
+  optional    LINK_CONTENT https://library.example/   LINK_GIT   LINK_RENTALS   LINK_GAMES   top bar; without an address the app is not shown      CONTACT the CRISPR moderators
+              NOTICE one sentence above every page     OIDC_CLIENT_ID campus-drop     OIDC_AUDIENCE urn:crisper:api     LOG_LEVEL info     LIVE_LOG_DAYS 30     LIVE_MAX_CONNECTIONS 1000
+              LIVE_OWN_DEVICES false (true: a person's own devices see each other without a code)     STUN_URLS TURN_URLS TURN_SECRET* empty = no helper servers, see RELAY
+              TIME_ZONE UTC (for readers without JavaScript)     SUBNET_INTERNAL 10.90.10.0/25   SUBNET_OUTBOUND 10.90.10.128/25 (two free ranges for Docker)
+              IMAGE_REPO ghcr.io/<owner>/campus-drop     IMAGE_TAG <commit> (release.sh writes it)     STORED_DROPS false
+  in code     DATABASE_URL SESSION_HOURS 12  POLL_MS 2000  LIVE_CONNECTIONS_PER_USER 8  LIVE_JOINS_PER_10_MIN 20  LIVE_PAIR_CODE_MINUTES 10  LIVE_RECHECK_MS 15000  TURN_TTL_SECONDS 3600
+              RATE_PER_SESSION 240  RATE_PER_ADDRESS 1200  TRUST_PROXY (private addresses)   (add them to docker-compose.yml when they must differ)
+  laptop only MOD_REQUIRE_MFA=false
+
+WHAT THE GATE MUST DO   (example that CI uses: deploy/test/gate.conf)
+  An own host name with HTTPS (the app does not work below a path; without HTTPS browsers refuse several features). Pass WebSockets on (Upgrade, Connection), read timeout 120 s.
+  Answer 404 for /metrics (the app does so too when X-Forwarded-For is there).
+
+ON A LAPTOP  README.md. A real phone cannot use http://localhost; for the question whether a Wi-Fi allows direct connections there is the WI-FI TEST.
+
+TESTS
+  scripts/test-env.sh run      everything against throwaway Postgres, Garage, ClamAV, RabbitMQ (with exactly the rights of the list below) and the real PairDrop; about one minute. Needs podman
+  npm test                     only the unit tests; the rest is SKIPPED without the services (needs pairdrop/build: node pairdrop/apply.mjs pairdrop/build)
+  node scripts/browser-check.mjs http://localhost:18600 <picture folder>      real Chrome sessions against a running copy. LIVE_MB=1000 = one large file. STORED=1 with stored drops.
+  node scripts/two-person-smoke.mjs     sign-in, rules, pairing, log, without a browser        node scripts/load.mjs     many people; throwaway copy only
+
+HOW THE WEAK POINTS OF A TOOL WITHOUT ACCOUNTS ARE SOLVED
+  1 STRANGERS   PairDrop groups people by address. The gate tells it a secret value per ACCOUNT instead of the address, drops every address header of the browser, and does not open that group
+                at all: every pairing needs a 6-digit code or QR (10 minutes, works once) or a 5-letter room. 20 codes per person in 10 minutes, counted in the database.
+                Paired browsers stay paired until one of them presses "unpair": they find each other again without a new code.
+  2 RELAY       Not built. The gate can already hand out coturn's short-lived passwords.
+  3 FALLBACK    Off, and the gate also refuses its messages, whatever a browser sends.
+  4 HTTPS       See WHAT THE GATE MUST DO.
+RELAY / STUN  (only when the WI-FI TEST says that you need it)
+  Browsers hide their local address behind a random name (mDNS). If the Wi-Fi blocks mDNS but allows device to device, a STUN server of our own ON THE CAMPUS NETWORK is enough
+  (coturn --stun-only; no file passes through it). Only if the Wi-Fi isolates devices is TURN needed; then files pass through our server: coturn with use-auth-secret,
+  user-quota, total-quota and max-bps. coturn has no limit per transfer: max-bps times TURN_TTL is the real limit.
+  In Live Drop itself a line at the top says DIRECT or, after 20 seconds, BLOCKED.
+
+WI-FI TEST   does this Wi-Fi let two devices talk to each other directly? One laptop, one phone, five minutes, no server and no sign-in.
+  1 Switch every VPN off on both devices, and mobile data on the phone. Both in the same Wi-Fi.     2 On the laptop: node scripts/wifi-test.mjs     It prints an address and stops after 15 minutes.
+  3 Open the address on the laptop, then on the phone. The phone says DIRECT with a speed, or BLOCKED.
+  4 If the page does not open on the phone: connect the laptop to the phone's hotspot and try again. Opens there = the Wi-Fi separates its devices. Does not open there either = the laptop's firewall.
+
+MODERATION   nobody can look into a live transfer. Instead:
+  - Rules with a tick before the first use. Raise RULES_VERSION in src/live/people.ts when they change: everybody is asked again.
+  - Both see the name of the other account. EVERY file transfer must be accepted after seeing name, all file names and sizes; PairDrop's automatic accepting and its preview picture are removed.
+    Known limit: a short text message of a paired person is shown at once, with the name. A changed browser can lie about file names; a file that differs from its announcement is thrown away.
+  - "Report this person": only people the reporter was really connected with can be chosen. The tab Moderation (moderator or admin AND second factor) shows reports, blocks people from Live Drop,
+    lifts blocks, switches the service off, and searches who was connected with whom. Every action and every search is logged. A report about a moderator is closed only by another one.
+  - A block ends the connection to our server within 15 seconds and tells the other page to close the direct one. A changed browser on the other side could ignore that.
+
+WHAT WE STORE ABOUT PEOPLE
+  Sign-in session 12 hours: user id, name, e-mail, roles. Log 30 days: who was connected with whom, from when to when. NEVER file names, contents, their number, or network addresses.
+  Acceptance of the rules. Reports and the log of moderators 90 days. Blocks until they are lifted (lifted ones stay as a record). The log of the server holds user ids, no names.
+  Backups add 7 days to these times, copies of the whole machine add their own.
+  One person is deleted when Crispr One sends user.deleted: sessions, rules, blocks and the name in reports go at once; the two logs stay until their time is over.
+
+EVENTS CONSUMED
+  user.deleted (only from producer crisper-one), queue campus-drop.events with .retry and .dlq; retries go through our own exchange campus-drop.retry.
+  The app creates nothing on the broker: an app that may create queues and exchanges can send messages by a detour around its rights. Whoever runs the broker makes this once:
+    exchanges  crisper.events (topic), crisper.dlx (topic), campus-drop.retry (direct), all durable
+    queues     campus-drop.events        durable, x-dead-letter-exchange crisper.dlx, x-dead-letter-routing-key campus-drop.events.dead;  bound to crisper.events with user.deleted
+               campus-drop.events.dlq    durable;  bound to crisper.dlx with campus-drop.events.dead
+               campus-drop.events.retry  durable, x-message-ttl 30000, x-dead-letter-exchange campus-drop.retry, x-dead-letter-routing-key campus-drop.events
+    bindings   campus-drop.retry -> campus-drop.events.retry with campus-drop.events.retry, and -> campus-drop.events with campus-drop.events
+    rights     configure nothing | write campus-drop.retry | read the three queues          deploy/test/broker-user.sh does all this on a throwaway broker
+  The app looks for its queues and waits (5 seconds, growing to a minute) until they are there. Log "event consumer cannot connect" with NOT_FOUND: something of the list is missing. ACCESS_REFUSED: a right
+  is missing. "the retry exchange leads nowhere": a binding is missing; the message is not lost.
+  The event: {"id": <uuid>, "type": "user.deleted", "version": 1, "occurred_at": <time>, "producer": "crisper-one", "data": {"user_id": <uuid>}}
+
+COPIES       The app keeps nothing in memory that another copy needs: any number of copies. PairDrop: exactly ONE, it keeps its rooms in memory; after a restart the pages connect again.
+
+HEALTH       /healthz ; /readyz 503 without database or PairDrop ; /metrics
+  Alerts worth having: moderation_reports_open > 0 for a day, event_broker_connected 0 for ten minutes, live_connections near LIVE_MAX_CONNECTIONS.
+CAPACITY     900 people connected, 450 pairs, on a GitHub machine: app 57 MB, PairDrop 36 MB, database 65 MB, app about half a processor, none lost. Limits: app 384 MB, database 512 MB, PairDrop 192 MB, migration 256 MB (one-shot). Person LIVE_MAX_CONNECTIONS + 1 reads "Live Drop is full at the moment".
+INTERNET     running: none. Building: registry-1.docker.io (and its CDN), registry.npmjs.org, dl-cdn.alpinelinux.org.
+PAIRDROP     pairdrop/NOTICE.txt (licence, what we changed), pairdrop/update.sh <tag> (new release).
+
+STORED DROPS, OFF.   The code is there and tested, the installation is not finished: read the head of deploy/docker-compose.stored.yml before you set STORED_DROPS=true.
+  Without the storage no old stored drop can be removed: delete all of them BEFORE switching it off again.
+  STATES   uploading -> scanning -> ready -> expired | deleted.  infected: refused, all files of the drop removed.  cancelled: not continued for 24 h.
+  blocked: closed at once, running downloads are cut, files removed after 72 h (until then a moderator can undo it) or at once with "Remove the files now".
+  purged_at in drops.files is set only after the storage confirmed that the object is gone; until then the size counts against the limits. Failed removals are repeated.
+  No verdict from ClamAV = no download. Archives with a password pass WITH A WARNING. Archives that exceed the scan limits are refused.

@@ -1,0 +1,30 @@
+LIVE DROP = PAIRDROP, CHANGED BY THE STUDENT CLUB CRISPR
+========================================================
+upstream/   PairDrop v1.11.5 by schlagmichdoch and contributors, https://github.com/schlagmichdoch/PairDrop, commit bd8ccc29718d07d9c80a218e52cab30a1b135160.
+            The files are unchanged. Left out, because the program does not need them here: docs, CLI, development files, the screenshots for app stores, the design source file,
+            and public/scripts/libs/heic2any.min.js (PairDrop loads it but never calls it, and it contains parts under another licence).
+overlay/    our own files: theme, a small script, and a service worker based on PairDrop's
+apply.mjs   every change we make to PairDrop, one by one, made in December 2026. The build copies upstream/ and applies it.
+licenses/   texts for parts of PairDrop whose licence text is missing in upstream/
+
+WHAT WE CHANGED   Name, colours and texts. Names come from the account and cannot be edited. Nothing is accepted by itself, not even from paired devices. All file names and sizes are shown before
+            accepting, and no preview picture. Names sent by the other device are escaped. No donation and X links. The page is not cached. A line says whether the connection is direct.
+            ua-parser-js is 1.0.42 instead of 2.x, because PairDrop v1.11.5 does not start with the version in its own lock file.
+
+LICENCE     GNU General Public License, version 3 (upstream/LICENSE). PairDrop's package.json says "ISC", its LICENSE file is the GPL: we follow the GPL. Everything in this folder pairdrop/ is
+            under the GPL, also our files, except the parts named below. No warranty.
+            The page runs in the browser of every user, so every user gets the program: its "about" page names the authors, the licence and our changes, and offers the complete source of the
+            running version (/live/source.tar.gz, made by the Dockerfile).
+
+PARTS BY OTHERS inside PairDrop
+  zip.js                  BSD-3-Clause, Copyright (c) 2023 Gildas Lormeau                        upstream/licenses/BSD_3-Clause-zip-js
+  NoSleep.js              MIT, Copyright (c) Rich Tibbett                                        upstream/licenses/MIT-NoSleep
+  qrcode-svg              MIT, Copyright (c) 2016 papnkukn                                       licenses/MIT-qrcode-svg
+  Font Awesome Free       icons CC BY 4.0, Copyright Fonticons, Inc., https://fontawesome.com    licenses/Font-Awesome-Free
+                          Some icons in upstream/public/index.html carry the comment "Pro (Commercial License)". Their drawings are the same as in the Free set (6.2.1 to 6.4.0: circle-half-stroke,
+                          sun, link, pen, users-between-lines). "edit-pair-devices-icon" was drawn by PairDrop's author from "link" and "gear", which are in the Free set too.
+  Open Sans               SIL Open Font License 1.1                                              upstream/public/fonts/OpenSans/OFL.txt
+IN overlay/
+  Montserrat              SIL Open Font License 1.1, Copyright 2024 The Montserrat.Git Project Authors      overlay/montserrat-OFL.txt
+
+UPDATE      pairdrop/update.sh v1.12.0     replaces upstream/ and tries to apply our changes. If a line changed upstream, it says which one.

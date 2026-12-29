@@ -1,0 +1,118 @@
+# campus-drop: the app (sign-in gate for Live Drop, moderation), our edition of PairDrop, and its own Postgres.  Isolated project:  docker compose -p campus-drop ...
+# Stored drops are OFF: storage and virus scanner are in docker-compose.stored.yml and start only with STORED_DROPS=true in .env (lib.sh adds the file).
+# Remove: docker compose -p campus-drop down   (NEVER -v: that deletes the data).   Settings and secrets: deploy/.env, see RUNBOOK.txt, SETTINGS.
+# Published: ONE port, 18600, on BIND_ADDR. PairDrop must NEVER be published: it has no sign-in.
+name: campus-drop
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+
+services:
+  db:
+    <<: *hardening
+    image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
+    user: "70:70"
+    tmpfs: [/tmp, "/var/run/postgresql:mode=1777"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run up.sh}
+      MIGRATE_PASSWORD: ${MIGRATE_PASSWORD:?run up.sh}
+      APP_PASSWORD: ${APP_PASSWORD:?run up.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d campus_drop"]     # over TCP: during the first start only the local socket answers
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    shm_size: 128m
+    pids_limit: 200
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [internal]
+
+  # Exactly ONE: it keeps its rooms in memory. After a restart the pages connect again by themselves.
+  pairdrop:
+    <<: *hardening
+    image: ${IMAGE_REPO:-localhost/campus-drop}-live:${IMAGE_TAG:-local}
+    build: { context: ../pairdrop, dockerfile: Dockerfile }
+    restart: unless-stopped
+    tmpfs: [/tmp]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.5
+    networks: [internal]
+
+  migrate:
+    <<: *hardening
+    image: ${IMAGE_REPO:-localhost/campus-drop}:${IMAGE_TAG:-local}
+    build: { context: .., dockerfile: Dockerfile }
+    restart: "no"
+    command: ["node", "node_modules/node-pg-migrate/bin/node-pg-migrate.js", "-m", "migrations", "--migration-file-language", "sql", "--database-url-var", "DATABASE_MIGRATE_URL", "up"]
+    environment:
+      DATABASE_MIGRATE_URL: postgres://campus_drop_migrate:${MIGRATE_PASSWORD}@db:5432/campus_drop
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    networks: [internal]
+    profiles: [job]
+
+  app:
+    <<: *hardening
+    image: ${IMAGE_REPO:-localhost/campus-drop}:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    tmpfs: [/tmp]
+    environment: &app-env
+      PORT: "3000"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ENV_NAME: ${ENV_NAME:-}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:18600}
+      DATABASE_URL: postgres://campus_drop_app:${APP_PASSWORD}@db:5432/campus_drop
+      SESSION_SECRET: ${SESSION_SECRET:?run up.sh}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      # Where this server reaches Crispr One (another machine). OIDC_ISSUER is the address people's browsers use.
+      IDENTITY_URL: ${IDENTITY_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-campus-drop}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      AMQP_URL: ${AMQP_URL:-}
+      LIVE_UPSTREAM: http://pairdrop:3000
+      LIVE_OWN_DEVICES: ${LIVE_OWN_DEVICES:-false}
+      LIVE_LOG_DAYS: ${LIVE_LOG_DAYS:-30}
+      LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-1000}
+      # Only servers of your own: a foreign one sees everybody's network address (RUNBOOK.txt, RELAY)
+      STUN_URLS: ${STUN_URLS:-}
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+      CONTACT: ${CONTACT:-}
+      NOTICE: ${NOTICE:-}
+      TIME_ZONE: ${TIME_ZONE:-UTC}
+      LINK_CONTENT: ${LINK_CONTENT:-}
+      LINK_GIT: ${LINK_GIT:-}
+      LINK_RENTALS: ${LINK_RENTALS:-}
+      LINK_GAMES: ${LINK_GAMES:-}
+    depends_on:
+      db: { condition: service_healthy }
+    stop_grace_period: 15s
+    ports:
+      # BIND_ADDR: the internal address of the server. Never 0.0.0.0 (up.sh refuses it).
+      - "${BIND_ADDR:-127.0.0.1}:18600:3000"
+    pids_limit: 128
+    mem_limit: 384m
+    cpus: 1.0
+    networks: [internal, outbound, crisper-shared]
+
+volumes:
+  pgdata:
+
+networks:
+  # Fixed, because Docker picks a range by itself that may already be used in your network. Two halves of one /24:
+  internal:                    # no way out: database, PairDrop
+    internal: true
+    ipam: { config: [{ subnet: "${SUBNET_INTERNAL:-10.90.10.0/25}" }] }
+  outbound:                    # the app is published here and reaches Crispr One
+    ipam: { config: [{ subnet: "${SUBNET_OUTBOUND:-10.90.10.128/25}" }] }
+  crisper-shared:
+    external: true

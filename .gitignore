@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+.env.*
+*.key
+*.pem
+secrets/
+pairdrop/build/
+.test-amqp
+backups/
+DEPLOYED
+# notes about a real installation never belong here (.github/check-public.sh)
+/notes/
