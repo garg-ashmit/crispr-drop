@@ -90,6 +90,7 @@ services:
       NOTICE: ${NOTICE:-}
       TIME_ZONE: ${TIME_ZONE:-UTC}
       LINK_CONTENT: ${LINK_CONTENT:-}
+      LINK_STAFF: ${LINK_STAFF:-}
       LINK_GIT: ${LINK_GIT:-}
       LINK_RENTALS: ${LINK_RENTALS:-}
       LINK_GAMES: ${LINK_GAMES:-}
