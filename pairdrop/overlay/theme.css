@@ -10,7 +10,10 @@ body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica
 .crispr-bar{position:relative;z-index:5;flex:none;background:#fff;border-bottom:1px solid #E3E6E6;font-size:14px;font-weight:600}.crispr-in{max-width:1280px;height:64px;margin:0 auto;padding:0 24px;box-sizing:border-box;display:flex;align-items:center;gap:24px}
 .crispr-bar a{text-decoration:none;color:#5B6363}
 .crispr-bar .crispr-brand{flex:none;display:flex;align-items:center;gap:10px;color:#4A4A4A;font-weight:700;font-size:18px;letter-spacing:.08em;white-space:nowrap}
-.crispr-links{flex:1;display:flex;gap:4px}.crispr-links a{height:64px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-block:3px solid transparent;white-space:nowrap}.crispr-links a:hover{color:#2B2B2B}.crispr-links a.on{color:#2B2B2B;border-bottom-color:#1FAE98}.crispr-links a[hidden]{display:none}#crispr-report{white-space:nowrap;color:#8A1F17!important}
+.crispr-links{flex:1;display:flex;gap:4px}.crispr-links a{height:64px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-block:3px solid transparent;white-space:nowrap}.crispr-links a:hover,.crispr-tabs a:hover{color:#2B2B2B}.crispr-out::after{content:"\2197";margin-left:5px;font-size:12px}
+#crispr-me{flex:none;margin-left:auto;width:38px;height:38px;box-sizing:border-box;border-radius:99px;background:#F6F8F8;border:1px solid #C9CFCF;display:flex;align-items:center;justify-content:center;font-size:12px;color:#4A4A4A}
+.crispr-tabs{position:relative;z-index:5;flex:none;background:#F6F8F8;border-bottom:1px solid #E3E6E6;font-size:14px;font-weight:600}.crispr-tabs>span{max-width:1280px;margin:0 auto;padding:0 12px;box-sizing:border-box;display:flex;gap:4px}.crispr-tabs a{height:46px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;border-bottom:3px solid transparent;color:#5B6363;text-decoration:none;white-space:nowrap}.crispr-tabs a.on{color:#2B2B2B;border-bottom-color:#1FAE98}.crispr-tabs a[hidden]{display:none}
+.crispr-mbtn,.crispr-drawer{display:none}.crispr-mbtn svg,.crispr-close svg{fill:none}
 #crispr-stop{position:relative;z-index:6;padding:14px 20px;background:#FBE3E0;color:#8A2318;font-weight:600;text-align:center}
 #crispr-stop[hidden]{display:none}
 #crispr-stop a{color:inherit}
@@ -18,10 +21,11 @@ body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica
 .crispr-about{max-width:46ch;margin:12px auto;padding:0 16px;font-size:14px;line-height:1.5;text-align:center;opacity:1}
 .crispr-about a{color:inherit;text-decoration:underline}
 :focus-visible{outline:3px solid #1FAE98;outline-offset:2px}
-@media (max-width:720px){.crispr-in{padding:0 16px;gap:8px}.crispr-links{justify-content:flex-end}.crispr-links a{padding:0 8px;font-size:13px}.crispr-links a[href="/rules"],.crispr-links a[href="/live/"],.crispr-links a[href="/docs"]{display:none}#crispr-report{font-size:13px}#crispr-report span{display:none}}
+@media (max-width:720px){.crispr-in{padding:0 12px 0 16px;gap:8px}.crispr-links,.crispr-tabs{display:none!important}.crispr-mbtn{display:flex;flex:none;width:44px;height:44px;margin-left:-8px;align-items:center;justify-content:center;color:#4A4A4A!important}
+.crispr-drawer:target{display:block;position:fixed;inset:0;z-index:50}.crispr-ov{position:absolute;inset:0;background:rgba(13,27,29,.45)}.crispr-sheet{position:absolute;top:0;bottom:0;left:0;width:min(84vw,320px);box-sizing:border-box;background:#fff;overflow-y:auto;padding:16px 12px 24px;display:flex;flex-direction:column;gap:4px;text-align:left}.crispr-sheet h3{margin:12px 12px 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5B6363}.crispr-sheet a{display:flex;align-items:center;min-height:48px;padding:0 12px;border-radius:8px;color:#2B2B2B;text-decoration:none;font-size:15px;font-weight:600}.crispr-sheet .crispr-close{align-self:flex-end;width:44px;box-sizing:border-box;justify-content:center;padding:0}}
 #crispr-net{position:relative;z-index:6;padding:10px 20px;font-size:14px;font-weight:600;text-align:center;background:#C8EDE6;color:#0A4339}
 #crispr-net.blocked{background:#FBE3E0;color:#8A2318}
-#crispr-net[hidden],.crispr-links a[hidden]{display:none}
+#crispr-net[hidden]{display:none}
 .crispr-names{max-height:30vh;overflow-y:auto;margin:0;padding:0 16px;list-style:none;font-size:14px;text-align:left;overflow-wrap:anywhere}
 .crispr-names li{padding:4px 0}
 #receive-request-dialog .file-name,#receive-request-dialog .file-other{display:none} /* all names are in the list below */
@@ -33,4 +37,4 @@ body{background-color:#0D1B1D!important;background-image:radial-gradient(#2B4B4F
 #crispr-speed{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:4;width:170px;padding:16px 18px;border:1px solid #29474B;border-radius:12px;background:rgba(18,38,42,.92);color:#ECF2F1;display:flex;flex-direction:column;gap:4px;text-align:left}#crispr-speed[hidden]{display:none}#crispr-speed small{font-size:12px;color:#B7C7C5}#crispr-speed b{font-size:26px;line-height:32px;color:#4FD3BC;font-variant-numeric:tabular-nums}#crispr-speed span{font-size:12px;line-height:17px;color:#B7C7C5}
 .crispr-low{display:none}
 @media (max-width:720px){.crispr-low{position:relative;z-index:5;flex:none;display:flex;height:60px;background:#fff;border-top:1px solid #E3E6E6;padding-bottom:env(safe-area-inset-bottom)}.crispr-low a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:#5B6363;text-decoration:none}.crispr-low a.on{color:#0A4339;box-shadow:inset 0 3px 0 #1FAE98}.crispr-low svg{fill:none}
-#crispr-speed{top:auto;transform:none;right:12px;bottom:calc(250px + env(safe-area-inset-bottom));width:auto;padding:8px 12px;gap:0}#crispr-speed b{font-size:18px;line-height:24px}#crispr-speed span{display:none}.crispr-links{display:none!important}.crispr-in{justify-content:space-between}}
+#crispr-speed{top:auto;transform:none;right:12px;bottom:calc(250px + env(safe-area-inset-bottom));width:auto;padding:8px 12px;gap:0}#crispr-speed b{font-size:18px;line-height:24px}#crispr-speed span{display:none}}

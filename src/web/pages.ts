@@ -8,7 +8,7 @@ import type { LivePeople } from '../live/people.js';
 import { safeNext } from '../auth/session.js';
 import type { Switches } from '../switches.js';
 import { bytes } from '../text.js';
-import { esc, jsonBlock, plural, when, type Layout, type PageOptions } from '../ui/layout.js';
+import { esc, initials, jsonBlock, plural, when, type Layout, type PageOptions } from '../ui/layout.js';
 
 export const STATUS: Record<DropStatus, [label: string, tone: string]> = {
   uploading: ['Upload not finished', 'warn'], scanning: ['Virus check', 'info'], ready: ['Ready', 'ok'], infected: ['Refused: virus found', 'warn'],
@@ -127,6 +127,13 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     return u ? show(reply, u, { title: 'Documentation', active: 'docs', body }) : reply.type('text/html; charset=utf-8').send(page({ title: 'Documentation', user: null, active: 'docs', body }));
   });
 
+  // For Live Drop: its page is made by PairDrop and does not know the addresses of Crispr One or the person.
+  app.get<{ Params: { to: string } }>('/go/:to', async (req, reply) => {
+    const { to } = req.params, target = { one: '/', help: '/help', account: '/account' }[to];
+    if (target) return reply.redirect(new URL(target, config.links.one).toString(), 302);
+    const user = to === 'me' ? await sessions.fromRequest(req) : null;
+    return user ? reply.header('cache-control', 'no-store').send({ initials: initials(user.name) }) : reply.code(404).send({});
+  });
   app.get('/rules', async (req, reply) => {
     const u = await sessions.fromRequest(req);
     const body = `<article class="doc"><h1>Rules and privacy</h1>

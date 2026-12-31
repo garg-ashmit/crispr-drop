@@ -21,13 +21,16 @@
     box.hidden = false;
   });
 
+  // The bar of the other pages: initials of the signed-in person; Escape and the browser's own "back" close the phone menu.
+  fetch('/go/me').then((r) => (r.ok ? r.json() : null)).then((me) => { if (me) document.getElementById('crispr-me').textContent = me.initials; }).catch(() => {});
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && location.hash === '#crispr-menu') location.hash = ''; });
+
   // The links to stored drops, only where they exist.
   window.addEventListener('ws-config', (e) => { for (const a of document.querySelectorAll('.crispr-stored')) a.hidden = !e.detail.stored; });
 
   // "Report this person" already knows the last person who sent something.
-  const report = document.getElementById('crispr-report');
   for (const type of ['files-transfer-request', 'files-received', 'text-received', 'peer-connected']) {
-    window.addEventListener(type, (e) => { if (/^[0-9a-f-]{36}$/.test(e.detail.peerId)) report.href = `/report?peer=${e.detail.peerId}`; });
+    window.addEventListener(type, (e) => { if (/^[0-9a-f-]{36}$/.test(e.detail.peerId)) for (const a of document.querySelectorAll('.crispr-report')) a.href = `/report?peer=${e.detail.peerId}`; });
   }
 
   // Says whether the two devices found a direct way. The server introduces them, but some Wi-Fi networks do not let devices talk to each other.
