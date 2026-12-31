@@ -37,10 +37,11 @@ edit('public/index.html', [
   ['<link rel="preload" href="fonts/OpenSans/static/OpenSans-Medium.ttf" as="font" type="font/ttf" crossorigin>', '<link rel="preload" href="crispr/montserrat.woff2" as="font" type="font/woff2" crossorigin>'],
   ['<link rel="stylesheet" type="text/css" href="styles/styles-main.css">', '<link rel="stylesheet" type="text/css" href="styles/styles-main.css">\n    <link rel="stylesheet" type="text/css" href="crispr/theme.css">'],
   ['<body translate="no">', `<body translate="no">
-    <nav class="crispr-bar" aria-label="Campus Drop">
-        <a class="crispr-brand" href="/"><img src="/assets/logo-on-dark.png" alt="" width="14" height="30"><span>Campus Drop</span></a>
-        <span class="crispr-links"><a class="crispr-stored" href="/send" hidden>Send files</a><a class="crispr-stored" href="/received" hidden>Received</a><a href="/rules" target="_blank">Rules</a><a id="crispr-report" href="/report" target="_blank">Report this person</a></span>
-    </nav>
+    <nav class="crispr-bar" aria-label="Campus Drop"><span class="crispr-in">
+        <a class="crispr-brand" href="/"><img src="/assets/logo-on-light.png" alt="" width="17" height="36"><span>Campus Drop</span></a>
+        <span class="crispr-links"><a href="/">Overview</a><a class="on" href="/live/" aria-current="page">Live Drop</a><a class="crispr-stored" href="/send" hidden>Send files</a><a class="crispr-stored" href="/received" hidden>Received</a><a href="/docs" target="_blank">Docs</a><a href="/rules" target="_blank">Rules</a></span>
+        <a id="crispr-report" href="/report" target="_blank">Report<span> this person</span></a>
+    </span></nav>
     <div id="crispr-stop" role="alert" hidden></div>
     <div id="crispr-net" role="status" hidden></div>`],
   // every transfer is accepted by hand: no automatic accepting, not even for paired devices

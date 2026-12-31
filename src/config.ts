@@ -68,7 +68,7 @@ export interface Config {
     logDays: number;
   };
   amqp: { url: string | undefined };
-  links: { one: string; inbox: string; content?: string; git?: string; rentals?: string; games?: string };
+  links: { one: string; inbox: string; staff?: string; content?: string; git?: string; rentals?: string; games?: string };
   contact: string;
   /** one sentence above every page, for example during a trial */
   notice: string | undefined;
@@ -177,6 +177,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     amqp: { url: env.AMQP_URL || undefined },
     links: {
+      staff: env.LINK_STAFF || undefined,
       one: env.LINK_CRISPER_ONE || (production ? `${oidcIssuer}/` : 'http://localhost:18080/'), inbox: production ? `${oidcIssuer}/inbox` : 'http://localhost:18080/inbox',
       content: link('LINK_CONTENT', 18100), git: link('LINK_GIT', 18300), rentals: link('LINK_RENTALS', 18400), games: link('LINK_GAMES', 18500),
     },

@@ -1,3 +1,4 @@
+import { docsPage } from './docs.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { loginRedirect, type Sessions, type User } from '../auth/session.js';
 import type { Config } from '../config.js';
@@ -39,8 +40,8 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
         <span class="small muted">from ${esc(d.sender_name)} · ${bytes(Number(d.size))} · until ${when(d.expires_at)}</span></a>${d.seen ? '' : '<span class="tag ok">New</span>'}</li>`).join('')}</ul>`
     : `<p class="empty">Nothing here. Files that other people send to you appear on this page.</p>`;
 
-  const liveCard = `<a class="way" href="/live/"><span class="tag live">Both online</span><h2>Live Drop</h2><p>Straight from device to device. Open this page on both, enter the 6-digit code, send. Nothing is stored on our server.</p><span class="btn">Open Live Drop</span></a>`;
-  const content = config.links.content ? `<a href="${esc(config.links.content)}">Content</a>` : 'Content';
+  const liveCard = `<a class="way" href="/live/"><span class="tag live">Both devices online</span><h2>Live Drop</h2><p>The file goes straight from device to device. Open this page on both, enter the 6-digit code and send. Nothing is stored on our server.</p><span class="btn">Open Live Drop</span></a>`;
+  const content = config.links.content ? `<a href="${esc(config.links.content)}">Library</a>` : 'the Library';
   app.get('/', async (req, reply) => {
     const u = await sessions.fromRequest(req);
     const ways = config.stored ? `<div class="ways">${liveCard}
@@ -51,11 +52,11 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     if (!u) {
       return reply.type('text/html; charset=utf-8').send(page({
         title: 'Send files on campus', user: null,
-        body: `<section class="intro"><h1>Send a file to the phone or laptop next to you</h1><p class="lead">No cable, no app and no account at a foreign company. Sign in with your Crispr One account.</p></section>${ways}
+        body: `<section class="intro"><h1>Transfer files directly between devices</h1><p class="lead">From phone to laptop, or to a fellow student. No cable, no additional app and no foreign service. Sign in with your Crispr One account.</p></section>${ways}
           <p class="muted">Study material for everybody belongs in ${content}, where it is reviewed.</p>`,
       }));
     }
-    if (!config.stored) return show(reply, u, { title: 'Start', active: 'home', body: `<h1>Send a file</h1>${ways}<p class="muted">We write down who was connected with whom and when, for ${config.live.logDays} days. Never files or file names. <a href="/rules">Rules and privacy</a></p>` });
+    if (!config.stored) return show(reply, u, { title: 'Overview', active: 'home', body: `<h1>Transfer a file</h1><p class="lead">Send files directly from this device to another one on campus.</p>${ways}<p class="muted">We record who was connected with whom and when, for ${config.live.logDays} days. Files and file names are never recorded. <a href="/rules">Rules and privacy</a></p>` });
     const [inbox, use] = await Promise.all([drops.received(u), drops.usage(u.sub)]);
     return show(reply, u, {
       title: 'Start', active: 'home',
@@ -78,7 +79,7 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     const who = met.length ? `<fieldset><legend>Who?</legend>${met.map((m) => `<label class="check"><input type="radio" name="meeting" value="${m.id}"${m.id === chosen ? ' checked' : ''}> <span>${esc(m.name)} <span class="small muted">${when(m.at)}</span></span></label>`).join('')}
         <label class="check"><input type="radio" name="meeting" value=""${chosen ? '' : ' checked'}> <span>Somebody else, or a problem with this page</span></label></fieldset>` : '';
     return show(reply, u, {
-      title: 'Report', body: `<form class="card narrow" method="post" action="/report"><h1>Report ${about ? `the drop from ${esc(about.sender_name)}` : 'a person'}</h1>
+      title: 'Report', active: 'report', body: `<form class="card narrow" method="post" action="/report"><h1>Report ${about ? `the drop from ${esc(about.sender_name)}` : 'a person'}</h1>
         ${about ? '<p>A moderator can look at the files, block the drop and stop the sender. The sender is not told who reported it.</p>' : `<p>Files of a Live Drop never reach our server, so nobody can look at them there. Please write what happened. A moderator can block the person from Live Drop. The person is not told who reported it.</p>${config.stored ? '<p>To report a stored drop, open it and use its report button.</p>' : ''}`}
         <input type="hidden" name="csrf" value="${sessions.csrfToken(u)}">${about ? `<input type="hidden" name="drop" value="${about.id}">` : who}
         ${reasonField}<label for="details">What happened?${about ? ' (optional)' : ''}</label><textarea id="details" name="details" rows="4" maxlength="1000"></textarea>
@@ -91,7 +92,7 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     const b = req.body ?? {};
     sessions.checkCsrf(u, b.csrf);
     await moderation.report(u, { dropId: (config.stored && b.drop) || undefined, meeting: b.meeting || undefined, reason: b.reason, details: b.details });
-    return show(reply, u, { title: 'Report sent', body: '<div class="card narrow"><h1>Thank you</h1><p>A moderator will look at it.</p><a class="btn" href="/">Back to the start</a></div>' });
+    return show(reply, u, { title: 'Report sent', active: 'report', body: '<div class="card narrow"><h1>Thank you</h1><p>A moderator will look at it.</p><a class="btn" href="/">Back to the start</a></div>' });
   });
 
   const rules = `<ul><li>Only files you may share. Films, books, paid software and other people's work are not allowed without permission.</li><li>No pornography, nothing illegal, no malware.</li><li>No harassment: nothing that threatens or humiliates a person, no private pictures of others without their consent.</li><li>Study material for everybody belongs in ${content}.</li></ul>`;
@@ -119,6 +120,11 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     if (b.agree !== 'yes') return reply.redirect(`/live-rules?next=${encodeURIComponent(next)}`, 303);
     await people.agree(u.sub);
     return reply.redirect(next.startsWith('/live/') ? next : '/live/', 303);
+  });
+
+  app.get('/docs', async (req, reply) => {
+    const u = await sessions.fromRequest(req), body = docsPage({ logDays: config.live.logDays, helpUrl: new URL('/help', config.links.one).toString() });
+    return u ? show(reply, u, { title: 'Documentation', active: 'docs', body }) : reply.type('text/html; charset=utf-8').send(page({ title: 'Documentation', user: null, active: 'docs', body }));
   });
 
   app.get('/rules', async (req, reply) => {

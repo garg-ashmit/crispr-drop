@@ -22,6 +22,8 @@ export interface User {
 }
 
 export const SID = 'cd_sid';
+/** Over https the browser enforces the prefix: no other site below the same domain, such as a student's page, can set or replace these cookies. */
+export const cookieName = (name: string, secure: boolean) => (secure ? `__Host-${name}` : name);
 const FLOW = 'cd_oidc';
 const WHO = 'cd_who';
 
@@ -37,7 +39,7 @@ export function parseCookies(header: string | undefined): Record<string, string>
 }
 
 function cookie(name: string, value: string, opts: { maxAge: number; secure: boolean }): string {
-  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${opts.maxAge}${opts.secure ? '; Secure' : ''}`;
+  return `${cookieName(name, opts.secure)}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${opts.maxAge}${opts.secure ? '; Secure' : ''}`;
 }
 
 const b64url = (b: Buffer) => b.toString('base64url');
@@ -98,7 +100,7 @@ export class Sessions {
 
   /** Session from the cookie, or null. */
   async fromRequest(req: Pick<FastifyRequest | IncomingMessage, 'headers'>): Promise<User | null> {
-    const sid = parseCookies(req.headers.cookie)[SID];
+    const sid = parseCookies(req.headers.cookie)[cookieName(SID, this.cfg.secureCookies)];
     if (!sid || sid.length > 100) return null;
     const hash = sha256(sid);
     const { rows } = await this.pool.query<{ user_sub: string; email: string | null; display_name: string; roles: string[]; mfa: boolean }>(
@@ -130,7 +132,7 @@ export class Sessions {
 
     app.get('/auth/callback', async (req, reply) => {
       const q = req.query as { code?: string; state?: string; error?: string };
-      const raw = parseCookies(req.headers.cookie)[FLOW] ?? '';
+      const raw = parseCookies(req.headers.cookie)[cookieName(FLOW, this.cfg.secureCookies)] ?? '';
       const [payload, sig] = raw.split('.');
       if (!payload || !sig || !sameText(this.sign(payload), sig)) throw new HttpProblem(400, 'login_expired', 'Sign-in expired', 'Start again from the sign-in button.');
       const flow = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { state: string; nonce: string; verifier: string; next: string; exp: number };
@@ -167,7 +169,7 @@ export class Sessions {
       req.log.info({ sub: p.sub }, 'signed in');
       // Paired devices are kept in the browser. When another person signs in on the same computer they must not inherit them.
       const who = this.sign(`who:${p.sub}`).slice(0, 22);
-      const before = parseCookies(req.headers.cookie)[WHO];
+      const before = parseCookies(req.headers.cookie)[cookieName(WHO, this.cfg.secureCookies)];
       if (before && before !== who) reply.header('clear-site-data', '"storage"');
       reply.header('set-cookie', [
         cookie(WHO, who, { maxAge: 400 * 86_400, secure: this.cfg.secureCookies }),

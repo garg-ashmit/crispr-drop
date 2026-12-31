@@ -7,6 +7,9 @@ export interface Identity {
   roles: string[];
   /** true when the token proves a second factor (needed for moderation routes) */
   mfa: boolean;
+  /** service tokens: which app, and what it may do */
+  clientId?: string;
+  scopes?: string[];
 }
 
 export interface Verifier {
@@ -65,6 +68,8 @@ export function createVerifier(opts: { issuer: string; audience?: string; keys: 
         email: typeof payload.email === 'string' ? payload.email : undefined,
         roles: Array.isArray(payload.roles) ? payload.roles.filter((r): r is string => typeof r === 'string') : [],
         mfa: payload.acr === MFA,
+        ...(typeof payload.client_id === 'string' ? { clientId: payload.client_id } : {}),
+        ...(typeof payload.scope === 'string' ? { scopes: payload.scope.split(' ') } : {}),
       };
     },
   };

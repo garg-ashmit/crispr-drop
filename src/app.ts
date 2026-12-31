@@ -22,6 +22,8 @@ import { Switches } from './switches.js';
 import { createLayout, esc } from './ui/layout.js';
 import { apiRoutes } from './web/api.js';
 import { assetRoutes } from './web/assets.js';
+import { createVerifier } from './auth/oidc.js';
+import { exportRoute } from './web/export.js';
 import { modRoutes } from './web/mod.js';
 import { pageRoutes } from './web/pages.js';
 
@@ -87,7 +89,7 @@ export async function buildApp({ config, pool, verifier, keys, fetchFn }: Deps) 
   });
   app.setNotFoundHandler((req, reply) => fail(req, reply, new HttpProblem(404, 'not_found', 'Page not found')));
 
-  rateLimit(app, config.rateLimit);
+  rateLimit(app, config.rateLimit, config.secureCookies);
   const store = new Store(config.s3);
   const switches = new Switches(pool);
   const drops = new Drops(pool, store, config, switches);
@@ -120,6 +122,7 @@ export async function buildApp({ config, pool, verifier, keys, fetchFn }: Deps) 
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
   await app.register(async (scope) => live.register(scope));
   pageRoutes(app, { config, drops, people, sessions, moderation, switches, page });
+  exportRoute(app, { pool, verifier: createVerifier({ issuer: config.oidcIssuer, audience: 'urn:crisper:export', keys }) });
   modRoutes(app, { config, drops, sessions, moderation, switches, page });
   if (config.stored) await app.register(async (v1) => apiRoutes(v1, { config, drops, sessions, wake }), { prefix: '/v1' });
 

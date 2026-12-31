@@ -6,12 +6,10 @@ body{
   --dt-text-color:236,242,241;--dt-bg-color:13,27,29;--dt-dialog-bg-color:#12262A;--dt-bg-color-secondary:#1A3337;
 }
 body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica,Arial,sans-serif!important}
-.crispr-bar{position:relative;z-index:5;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:0 20px;background:#0D1B1D;color:#ECF2F1;font-size:14px;font-weight:600}
-.crispr-bar a{color:inherit;text-decoration:none}
-.crispr-brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
-.crispr-links{display:flex;gap:18px;overflow-x:auto}
-.crispr-links a{display:flex;align-items:center;min-height:48px;color:#B7C7C5;white-space:nowrap}
-.crispr-links a:hover{color:#fff}
+.crispr-bar{position:relative;z-index:5;flex:none;background:#fff;border-bottom:1px solid #E3E6E6;font-size:14px;font-weight:600}.crispr-in{max-width:1280px;height:64px;margin:0 auto;padding:0 24px;box-sizing:border-box;display:flex;align-items:center;gap:24px}
+.crispr-bar a{text-decoration:none;color:#5B6363}
+.crispr-bar .crispr-brand{flex:none;display:flex;align-items:center;gap:10px;color:#4A4A4A;font-weight:700;font-size:18px;letter-spacing:.08em;white-space:nowrap}
+.crispr-links{flex:1;display:flex;gap:4px}.crispr-links a{height:64px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border-block:3px solid transparent;white-space:nowrap}.crispr-links a:hover{color:#2B2B2B}.crispr-links a.on{color:#2B2B2B;border-bottom-color:#1FAE98}.crispr-links a[hidden]{display:none}#crispr-report{white-space:nowrap;color:#8A1F17!important}
 #crispr-stop{position:relative;z-index:6;padding:14px 20px;background:#FBE3E0;color:#8A2318;font-weight:600;text-align:center}
 #crispr-stop[hidden]{display:none}
 #crispr-stop a{color:inherit}
@@ -19,10 +17,13 @@ body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica
 .crispr-about{max-width:46ch;margin:12px auto;padding:0 16px;font-size:14px;line-height:1.5;text-align:center;opacity:1}
 .crispr-about a{color:inherit;text-decoration:underline}
 :focus-visible{outline:3px solid #1FAE98;outline-offset:2px}
-@media (max-width:520px){.crispr-links{gap:14px;font-size:13px}.crispr-bar{padding:0 12px}.crispr-links a[href="/rules"]{display:none}}
+@media (max-width:720px){.crispr-in{padding:0 16px;gap:8px}.crispr-links{justify-content:flex-end}.crispr-links a{padding:0 8px;font-size:13px}.crispr-links a[href="/rules"],.crispr-links a[href="/live/"],.crispr-links a[href="/docs"]{display:none}#crispr-report{font-size:13px}#crispr-report span{display:none}}
 #crispr-net{position:relative;z-index:6;padding:10px 20px;font-size:14px;font-weight:600;text-align:center;background:#C8EDE6;color:#0A4339}
 #crispr-net.blocked{background:#FBE3E0;color:#8A2318}
 #crispr-net[hidden],.crispr-links a[hidden]{display:none}
 .crispr-names{max-height:30vh;overflow-y:auto;margin:0;padding:0 16px;list-style:none;font-size:14px;text-align:left;overflow-wrap:anywhere}
 .crispr-names li{padding:4px 0}
 #receive-request-dialog .file-name,#receive-request-dialog .file-other{display:none} /* all names are in the list below */
+
+/* one look and one language, as in the other apps */
+#theme-wrapper,#language-selector{display:none!important}
