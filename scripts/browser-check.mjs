@@ -125,6 +125,10 @@ try {
   if ((await C.eval(peers)).length) throw new Error('C sees the paired people');
   step('live: paired with the code; both see the name of the account; the third person sees nobody');
   await A.see('DIRECT:', 10000);
+  const speed = await A.until(() => { const p = document.getElementById('crispr-speed'); return !p.hidden && p.innerText.replace(/\n/g, ' '); }, [], 10000);
+  await B.until(() => !document.getElementById('crispr-speed').hidden, [], 10000);
+  if (Number(/([\d.]+) MB/.exec(speed)[1]) < 8) throw new Error(`the measured speed is far below what one computer can do: ${speed}`);
+  step(`live: the speed is measured and shown on both sides: ${speed}`);
   await sleep(1500); await A.shot('5-paired'); await B.shot('5-paired-phone');
 
   // an old setting of PairDrop must not accept anything by itself
@@ -140,6 +144,9 @@ try {
   const got = await B.until(() => window.received && { n: window.received.length, name: window.received[0].name, size: window.received[0].size }, [], 600000);
   if (got.size !== LIVE_MB * 1e6 || got.name !== 'live.bin') throw new Error(`received ${JSON.stringify(got)}`);
   const seconds = (Date.now() - started) / 1000;
+  const tab = await A.eval(() => `${document.title} ${document.querySelector('link[rel=icon]').getAttribute('href')}`);
+  if (/PairDrop|images\/fav/.test(tab)) throw new Error(`the tab shows another name or icon: ${tab}`);
+  step(`live: during the transfer: ${await A.eval(() => document.getElementById('crispr-speed').innerText.replace(/\n/g, ' '))}`);
   if (LIVE_MB <= 200) {
     const have = await B.eval(async () => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await window.received[0].arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join(''));
     if (have !== want) throw new Error('the received file is different');

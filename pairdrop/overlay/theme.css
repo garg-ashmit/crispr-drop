@@ -1,8 +1,9 @@
 /* CRISPR look for PairDrop. GPL-3.0 like the rest of this page. */
 @font-face{font-family:'Montserrat';src:url(montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
 body{
-  --primary-color:#137A69;--paired-device-color:#2B6E9E;--public-room-color:#A35A00;
-  --lt-text-color:43,43,43;--lt-bg-color:246,248,248;--lt-bg-color-secondary:#ECF2F1;--lt-border-color:#5B6363;--lt-badge-color:#5B6363;
+  --primary-color:#1FAE98;--paired-device-color:#4C9BD1;--public-room-color:#D08A2E;
+  /* one look for everybody, whatever the device prefers: the dark ground of the Crispr footer */
+  --lt-text-color:236,242,241;--lt-bg-color:13,27,29;--lt-dialog-bg-color:#12262A;--lt-bg-color-secondary:#1A3337;--lt-border-color:#5E7B7E;--lt-badge-color:#8FA9A8;
   --dt-text-color:236,242,241;--dt-bg-color:13,27,29;--dt-dialog-bg-color:#12262A;--dt-bg-color-secondary:#1A3337;
 }
 body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica,Arial,sans-serif!important}
@@ -26,4 +27,10 @@ body,button,input,textarea,.textarea,h1,h2,h3{font-family:'Montserrat',Helvetica
 #receive-request-dialog .file-name,#receive-request-dialog .file-other{display:none} /* all names are in the list below */
 
 /* one look and one language, as in the other apps */
-#theme-wrapper,#language-selector{display:none!important}
+#theme-wrapper,#language-selector,#notification,#expand{display:none!important}
+body{background-color:#0D1B1D!important;background-image:radial-gradient(#2B4B4F 1.2px,transparent 1.2px)!important;background-size:28px 28px!important}
+#pair-device{flex-direction:row!important;width:auto!important;height:38px!important;margin:5px 4px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 14px 0 10px!important;border-radius:999px;background:#1FAE98;color:#0D1B1D}#pair-device::before{display:none!important}#pair-device::after{content:"Pair a device"!important;position:static!important;opacity:1!important;width:auto!important;height:auto!important;background:none!important;font-size:14px;font-weight:700;white-space:nowrap}#pair-device .icon{flex:none;width:20px;height:20px;fill:#0D1B1D}#pair-device[hidden]{display:none!important}
+#crispr-speed{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:4;width:170px;padding:16px 18px;border:1px solid #29474B;border-radius:12px;background:rgba(18,38,42,.92);color:#ECF2F1;display:flex;flex-direction:column;gap:4px;text-align:left}#crispr-speed[hidden]{display:none}#crispr-speed small{font-size:12px;color:#B7C7C5}#crispr-speed b{font-size:26px;line-height:32px;color:#4FD3BC;font-variant-numeric:tabular-nums}#crispr-speed span{font-size:12px;line-height:17px;color:#B7C7C5}
+.crispr-low{display:none}
+@media (max-width:720px){.crispr-low{position:relative;z-index:5;flex:none;display:flex;height:60px;background:#fff;border-top:1px solid #E3E6E6;padding-bottom:env(safe-area-inset-bottom)}.crispr-low a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:#5B6363;text-decoration:none}.crispr-low a.on{color:#0A4339;box-shadow:inset 0 3px 0 #1FAE98}.crispr-low svg{fill:none}
+#crispr-speed{top:auto;transform:none;right:12px;bottom:calc(250px + env(safe-area-inset-bottom));width:auto;padding:8px 12px;gap:0}#crispr-speed b{font-size:18px;line-height:24px}#crispr-speed span{display:none}.crispr-links{display:none!important}.crispr-in{justify-content:space-between}}

@@ -36,6 +36,8 @@ edit('public/index.html', [
   ['content="PairDrop">', 'content="Campus Drop">', 2],
   ['<link rel="preload" href="fonts/OpenSans/static/OpenSans-Medium.ttf" as="font" type="font/ttf" crossorigin>', '<link rel="preload" href="crispr/montserrat.woff2" as="font" type="font/woff2" crossorigin>'],
   ['<link rel="stylesheet" type="text/css" href="styles/styles-main.css">', '<link rel="stylesheet" type="text/css" href="styles/styles-main.css">\n    <link rel="stylesheet" type="text/css" href="crispr/theme.css">'],
+  ['<link rel="icon" sizes="96x96" href="images/favicon-96x96.png">', '<link rel="icon" href="/assets/logo-on-light.png">'],
+  ['<link rel="shortcut icon" href="images/favicon-96x96.png">', '<link rel="shortcut icon" href="/assets/logo-on-light.png">'],
   ['<body translate="no">', `<body translate="no">
     <nav class="crispr-bar" aria-label="Campus Drop"><span class="crispr-in">
         <a class="crispr-brand" href="/"><img src="/assets/logo-on-light.png" alt="" width="17" height="36"><span>Campus Drop</span></a>
@@ -43,7 +45,8 @@ edit('public/index.html', [
         <a id="crispr-report" href="/report" target="_blank">Report<span> this person</span></a>
     </span></nav>
     <div id="crispr-stop" role="alert" hidden></div>
-    <div id="crispr-net" role="status" hidden></div>`],
+    <div id="crispr-net" role="status" hidden></div>
+    <aside id="crispr-speed" aria-live="polite" hidden><small>Expected speed</small><b></b><span></span></aside>`],
   // every transfer is accepted by hand: no automatic accepting, not even for paired devices
   [/ {20}<div class="row center p-2">\n {24}<div class="font-subheading">\n {28}<span data-i18n-key="dialogs\.auto-accept-instructions-1"[\s\S]*?<\/div>\n {20}<\/div>\n/, ''],
   // names come from the account and cannot be edited
@@ -56,7 +59,8 @@ edit('public/index.html', [
   [/ {16}<a class="icon-button" id="donation-btn"[\s\S]*?<\/a>\n/, ''],
   [/ {16}<a class="icon-button" id="x-twitter-btn"[\s\S]*?<\/a>\n/, ''],
   ['<h3>PairDrop works only with JavaScript</h3>', '<h3>Live Drop works only with JavaScript</h3>'],
-  ['</body>', '<script src="crispr/live.js"></script>\n</body>'],
+  ['</body>', `<nav class="crispr-low" aria-label="Places"><a href="/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></svg>Overview</a><a class="on" href="/live/" aria-current="page"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h13M12 6l6 6-6 6M4 5v14"/></svg>Live Drop</a><a href="/report"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>Report</a><a href="/docs"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg>Docs</a></nav>
+<script src="crispr/live.js"></script>\n</body>`],
 ]);
 
 // ---- security and names
@@ -73,7 +77,11 @@ edit('public/scripts/network.js', [
 edit('public/scripts/ui-main.js', [
   ['        const displayNameSaved = await this._getSavedDisplayName()\n', '        const displayNameSaved = ""; // names come from the account (Campus Drop)\n'],
 ]);
+// the icon and the title in the tab stay those of Campus Drop; PairDrop sets its own again after every window. A waiting file is still told by the title.
+edit('public/scripts/util.js', [['function changeFavicon(src) {', `// ${mark}\nfunction changeFavicon(src) {\n    src = '/assets/logo-on-light.png';`]]);
 edit('public/scripts/ui.js', [
+  ["document.title = 'PairDrop | Transfer Files Cross-Platform. No Setup, No Signup.';", "document.title = 'Live Drop · Campus Drop';"],
+  [' - PairDrop`', ' · Campus Drop`', 5],
   // Upstream puts these texts, which come from the OTHER device, into the page as HTML.
   ['${roomSecretsEntry.display_name}', '${Localization.escapeHTML(roomSecretsEntry.display_name ?? "")}'],
   ['${roomSecretsEntry.device_name}', '${Localization.escapeHTML(roomSecretsEntry.device_name ?? "")}'],
@@ -122,7 +130,7 @@ writeFileSync(pub('manifest.json'), JSON.stringify(manifest, null, 2));
 const texts = {
   instructions: {
     'no-peers-title': 'Open Live Drop on the other device',
-    'no-peers-subtitle': 'Press the link symbol at the top on one device. Enter the 6-digit code or scan the QR code on the other one.',
+    'no-peers-subtitle': 'Select "Pair a device" on one device. Enter the 6-digit code or scan the QR code on the other one.',
     'webrtc-requirement': 'Live Drop needs WebRTC. Switch it on in this browser, or use another one.',
   },
   header: { 'join-public-room_title': 'Open or join a room with a code', 'pair-device_title': 'Pair with another device: 6-digit code or QR code' },
