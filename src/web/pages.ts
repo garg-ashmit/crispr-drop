@@ -132,7 +132,7 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
     const { to } = req.params, target = { one: '/', help: '/help', account: '/account' }[to];
     if (target) return reply.redirect(new URL(target, config.links.one).toString(), 302);
     const user = to === 'me' ? await sessions.fromRequest(req) : null;
-    return user ? reply.header('cache-control', 'no-store').send({ initials: initials(user.name) }) : reply.code(404).send({});
+    return user ? reply.header('cache-control', 'no-store').send({ initials: initials(user.name), name: user.name, role: ['admin', 'moderator', 'teacher', 'club', 'student'].find((r) => user.roles.includes(r)) ?? 'member', csrf: sessions.csrfToken(user) }) : reply.code(404).send({});
   });
   app.get('/rules', async (req, reply) => {
     const u = await sessions.fromRequest(req);

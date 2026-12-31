@@ -22,7 +22,12 @@
   });
 
   // The bar of the other pages: initials of the signed-in person; Escape and the browser's own "back" close the phone menu.
-  fetch('/go/me').then((r) => (r.ok ? r.json() : null)).then((me) => { if (me) document.getElementById('crispr-me').textContent = me.initials; }).catch(() => {});
+  fetch('/go/me').then((r) => (r.ok ? r.json() : null)).then((me) => { if (!me) return;
+    const m = document.getElementById('crispr-me');
+    m.querySelector('summary').textContent = me.initials; m.querySelector('b').textContent = me.name; m.querySelector('span').textContent = me.role; m.querySelector('[name=csrf]').value = me.csrf; m.hidden = false;
+    document.addEventListener('click', (e) => { if (!m.contains(e.target)) m.open = false; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') m.open = false; });
+  }).catch(() => {});
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && location.hash === '#crispr-menu') location.hash = ''; });
 
   // The links to stored drops, only where they exist.
