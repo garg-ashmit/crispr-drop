@@ -56,7 +56,7 @@ export function pageRoutes(app: FastifyInstance, { config, drops, people, sessio
           <p class="muted">Study material for everybody belongs in ${content}, where it is reviewed.</p>`,
       }));
     }
-    if (!config.stored) return show(reply, u, { title: 'Overview', active: 'home', body: `<h1>Transfer a file</h1><p class="lead">Send files directly from this device to another one on campus.</p>${ways}<p class="muted">We record who was connected with whom and when, for ${config.live.logDays} days. Files and file names are never recorded. <a href="/rules">Rules and privacy</a></p>` });
+    if (!config.stored) return show(reply, u, { title: 'Overview', active: 'home', body: `<h1>Transfer a file</h1><p class="lead">Send files directly from this device to another one on campus.</p>${ways}<p class="muted">Files never reach our server. Transfers are encrypted and work best up to about 1 GB. <a href="/docs#why">Details</a></p><p class="muted">We record who was connected with whom and when, for ${config.live.logDays} days. Files and file names are never recorded. <a href="/rules">Rules and privacy</a></p>` });
     const [inbox, use] = await Promise.all([drops.received(u), drops.usage(u.sub)]);
     return show(reply, u, {
       title: 'Start', active: 'home',
